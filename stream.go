@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sync"
+	"sync/atomic"
 )
 
 var ErrStreamIsSuperseded = errors.New("stream is superseded by a newer one. Create a new stream")
@@ -33,7 +34,7 @@ func (g *GenerationalConn) Generation() int64 {
 type Stream struct {
 	ID           int32
 	Conn         *GenerationalConn
-	IsSuperseded bool
+	IsSuperseded atomic.Bool
 
 	StoredSQL map[int32]string  // sql_id -> SQL text (V2+)
 	Cursors   map[int32]*Cursor // cursor_id -> Cursor (V3 WS only)
@@ -84,6 +85,13 @@ func (s *Server) OpenStream(ctx context.Context) (*Stream, error) {
 	dbGen := db.Generation() // Extract it here already to avoid race conditions.. Probably should make this mutexed or a lane
 
 	conn, err := db.Conn(ctx)
+	for err != nil && s.db.Load() != db {
+		// The database evolved in between, and the previous one may already be closed.
+		db = s.db.Load()
+		dbGen = db.Generation()
+		conn, err = db.Conn(ctx)
+	}
+
 	if err != nil {
 		return nil, fmt.Errorf("hrana: failed to obtain sql.Conn: %w", err)
 	}

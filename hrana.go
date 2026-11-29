@@ -198,22 +198,37 @@ func (s *Server) DatabaseGeneration() int64 {
 	return s.db.Load().Generation()
 }
 
-func (s *Server) EvolveDatabase(db *sql.DB) {
+// DB returns the database new streams are served from. The caller owns it:
+// Close doesn't close it.
+func (s *Server) DB() *sql.DB {
+	return s.db.Load().DB
+}
+
+// EvolveDatabase serves new streams from db, marks open WebSocket streams as
+// superseded and returns the previous database. The caller owns it and may close
+// it right away: streams still using it keep their connection until they end.
+func (s *Server) EvolveDatabase(db *sql.DB) *sql.DB {
 	newGen := GenerationalDB{DB: db, generation: s.db.Load().Generation() + 1}
-	s.db.Swap(&newGen)
+	previous := s.db.Swap(&newGen)
 
+	s.wsMu.Lock()
+	sessions := make([]*Session, 0, len(s.wsConns))
 	for _, sess := range s.wsConns {
-		for _, stream := range sess.streams {
-			if stream.Conn.Generation() == newGen.Generation() {
-				continue
-			}
-
-			stream.mu.Lock()
-			defer stream.mu.Unlock()
-
-			stream.IsSuperseded = true
-		}
+		sessions = append(sessions, sess)
 	}
+	s.wsMu.Unlock()
+
+	for _, sess := range sessions {
+		sess.mu.Lock()
+		for _, stream := range sess.streams {
+			if stream.Conn.Generation() != newGen.Generation() {
+				stream.IsSuperseded.Store(true)
+			}
+		}
+		sess.mu.Unlock()
+	}
+
+	return previous.DB
 }
 
 // Done returns a channel that is closed when the server is shut down via Close.

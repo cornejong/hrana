@@ -527,7 +527,7 @@ func (s *Server) wsExecute(sess *Session, req ExecuteReq) (any, error) {
 		return nil, fmt.Errorf("hrana: stream_id %d not found", req.StreamID)
 	}
 
-	if stream.IsSuperseded {
+	if stream.IsSuperseded.Load() {
 		defer sess.removeStream(req.StreamID)
 
 		return nil, ErrStreamIsSuperseded
@@ -551,7 +551,7 @@ func (s *Server) wsBatch(sess *Session, req BatchReq) (any, error) {
 		return nil, fmt.Errorf("hrana: stream_id %d not found", req.StreamID)
 	}
 
-	if stream.IsSuperseded {
+	if stream.IsSuperseded.Load() {
 		defer sess.removeStream(req.StreamID)
 
 		return nil, ErrStreamIsSuperseded
@@ -582,7 +582,7 @@ func (s *Server) wsSequence(sess *Session, req SequenceReq) (any, error) {
 		return nil, fmt.Errorf("hrana: stream_id %d not found", req.StreamID)
 	}
 
-	if stream.IsSuperseded {
+	if stream.IsSuperseded.Load() {
 		defer sess.removeStream(req.StreamID)
 
 		return nil, ErrStreamIsSuperseded
@@ -606,7 +606,7 @@ func (s *Server) wsDescribe(sess *Session, req DescribeReq) (any, error) {
 		return nil, fmt.Errorf("hrana: stream_id %d not found", req.StreamID)
 	}
 
-	if stream.IsSuperseded {
+	if stream.IsSuperseded.Load() {
 		defer sess.removeStream(req.StreamID)
 
 		return nil, ErrStreamIsSuperseded
@@ -631,7 +631,7 @@ func (s *Server) wsGetAutocommit(sess *Session, req GetAutocommitReq) (any, erro
 		return nil, fmt.Errorf("hrana: stream_id %d not found", req.StreamID)
 	}
 
-	if stream.IsSuperseded {
+	if stream.IsSuperseded.Load() {
 		defer sess.removeStream(req.StreamID)
 
 		return nil, ErrStreamIsSuperseded
@@ -646,7 +646,7 @@ func (s *Server) wsOpenCursor(sess *Session, req OpenCursorReq) (any, error) {
 		return nil, fmt.Errorf("hrana: stream_id %d not found", req.StreamID)
 	}
 
-	if stream.IsSuperseded {
+	if stream.IsSuperseded.Load() {
 		defer sess.removeStream(req.StreamID)
 
 		return nil, ErrStreamIsSuperseded
